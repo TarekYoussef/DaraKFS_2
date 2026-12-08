@@ -237,7 +237,11 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
     <div class="grp only2d" id="tools">
       <button class="btn on" data-tool="select" title="选择 / 移动 (V)" data-en-title="Select / Move (V)" data-en="Select">选择</button>
       <button class="btn" data-tool="measure" title="测量 (M)" data-en-title="Measure (M)" data-en="Measure">测量</button>
-      <button class="btn" data-tool="demolish" title="拆改非承重墙 (X)" data-en-title="Demolish non-bearing walls (X)" data-en="Demolish">拆改墙体</button>
+      <button class="btn" data-tool="editwall" title="Edit walls (E): click a wall, drag it or its ends" data-en-title="Edit walls (E): click a wall, drag it or its ends" data-en="✎ Edit walls">✎ 编辑墙体</button>
+      <button class="btn" data-tool="wall" title="Add wall: click start, then end" data-en-title="Add wall: click start, then end" data-en="Add wall">加墙</button>
+      <button class="btn" data-tool="adddoor" data-en="+ Door">+ 门</button>
+      <button class="btn" data-tool="addwindow" data-en="+ Window">+ 窗</button>
+      <button class="btn" data-tool="demolish" title="拆除墙体 (X)" data-en-title="Remove walls (X)" data-en="Demolish">拆改墙体</button>
     </div>
     <div class="grp only2d">
       <button class="btn" id="zoomOut" title="缩小" data-en-title="Zoom out">−</button>
@@ -393,6 +397,7 @@ function applyStaticLang(){
  * ============================================================ */
 // 墙体：[x0,y0,x1,y1,类型]  b=承重(黑) e=外墙 n=可拆非承重 low=矮墙
 const WALLS = [[9380, 0, 9680, 700, "b"], [6130, 0, 6430, 1250, "b"], [9430, 3230, 10780, 3530, "b"], [9430, 6930, 10780, 7230, "b"], [8980, 10380, 9680, 10680, "b"], [6240, 10380, 6940, 10680, "b"], [6080, 4050, 6380, 5150, "b"], [6060, 7730, 6360, 8430, "b"], [3480, 6110, 3780, 7210, "b"], [30, 1000, 280, 2200, "b"], [0, 6110, 310, 6810, "b"], [0, 8430, 310, 9130, "b"], [9430, 700, 9680, 3230, "e"], [6430, 0, 6970, 250, "e"], [8800, 0, 9380, 250, "e"], [280, 1000, 990, 1250, "e"], [2820, 1000, 3630, 1250, "e"], [30, 2200, 280, 6110, "e"], [30, 6810, 280, 8430, "e"], [10530, 3530, 10780, 4480, "e"], [10530, 5980, 10780, 6930, "e"], [10780, 3230, 11030, 4030, "e"], [9430, 7230, 9680, 8000, "e"], [9430, 9500, 9680, 10380, "e"], [6940, 10380, 8980, 10680, "e"], [3530, 10410, 6240, 10660, "e"], [3530, 8900, 3780, 10410, "e"], [1460, 9310, 3780, 9560, "e"], [3510, 1250, 3630, 2410, "n"], [3510, 2410, 3990, 2530, "n"], [5820, 2410, 6260, 2530, "n"], [6260, 1250, 6380, 4050, "n"], [3560, 5030, 6080, 5150, "n"], [7360, 3330, 9430, 3450, "n"], [7360, 4530, 7480, 7130, "n"], [7480, 7010, 9430, 7130, "n"], [1460, 6110, 3480, 6230, "n"], [1460, 7060, 1580, 9310, "n"], [4610, 6110, 6360, 6230, "n"], [6240, 8430, 6360, 10380, "n"], [6240, 6230, 6360, 7730, "n"], [3530, 7210, 3780, 8240, "n"], [3530, 8900, 3780, 9010, "n"], [3780, 7690, 4640, 7940, "n"], [5300, 7690, 6060, 7940, "n"], [3630, 1000, 6130, 1250, "low"]];
+const BASE_WALLS = WALLS.length;
 const WINS = [[4640, 7690, 5300, 7940], [3530, 8240, 3780, 8900], [990, 1000, 2820, 1250], [6970, 0, 8800, 250], [10530, 4480, 10780, 5980], [9430, 8000, 9680, 9500]];
 const DOORS = [{"name": "Entrance", "rect": [310, 9010, 1460, 9130], "h": [380, 9050], "c": [1, 0], "o": [0, -1], "len": 1070, "entry": true}, {"name": "Bedroom 1", "rect": [6380, 3330, 7360, 3450], "h": [6400, 3390], "c": [1, 0], "o": [0, -1], "len": 950}, {"name": "Bedroom 2", "rect": [7360, 3450, 7480, 4530], "h": [7420, 4510], "c": [0, -1], "o": [1, 0], "len": 1050}, {"name": "Bedroom 3", "rect": [6360, 6110, 7360, 6230], "h": [6400, 6170], "c": [1, 0], "o": [0, 1], "len": 950}, {"name": "WC", "rect": [3780, 6110, 4610, 6230], "h": [3800, 6170], "c": [1, 0], "o": [0, 1], "len": 800}, {"name": "Kitchen", "rect": [1460, 6230, 1580, 7060], "h": [1520, 6250], "c": [0, 1], "o": [1, 0], "len": 800}];
 const SLIDES = [{"rect": [3990, 2410, 5820, 2530], "v": false}];
@@ -448,7 +453,7 @@ function defaultFurniture(){ return []; }
 
 function defaultState(){
   const rooms = {}; ROOMS.forEach(r => rooms[r.id] = {name:r.name, mat:r.mat});
-  return {furniture:defaultFurniture(), rooms, demolished:[], measures:[]};
+  return {furniture:defaultFurniture(), rooms, demolished:[], added:[], edits:{}, openings:null, measures:[]};
 }
 
 const STORE = 'dara-flat1-v1';
@@ -459,7 +464,7 @@ function load(){
 function fixState(s){
   const d = defaultState();
   s.rooms = Object.assign(d.rooms, s.rooms || {});
-  s.demolished = s.demolished || []; s.measures = s.measures || [];
+  s.demolished = s.demolished || []; s.added = s.added || []; s.edits = s.edits || {};
   return s;
 }
 
@@ -635,8 +640,22 @@ function furnSVG(t,w,d,c){
 
 /* ======================= 渲染 ======================= */
 const NOLABEL = ['plant','floorlamp','sidetable','barstool','beanbag'];
+// floor under removed walls and doors: each half takes the texture of the room on that side
+function floorPatches(){
+  const inP = (P,x,y) => P.reduce((c,a,i) => { const b = P[(i+1)%P.length]; return (a[1] > y) !== (b[1] > y) && x < a[0] + (y-a[1])*(b[0]-a[0])/(b[1]-a[1]) ? !c : c; }, false);
+  const mat = (x,y) => { const r = ROOMS.find(r => inP(r.poly,x,y)); return r && state.rooms[r.id].mat; };
+  const holes = [...state.demolished.map(id => WALLS[+id.slice(1)]), ...Object.keys(state.edits).map(i => ORIG_WALLS[i]), ...(state.openings?.gaps || [])];
+  return holes.filter(Boolean).map(r => {
+    const h = r[2]-r[0] >= r[3]-r[1], mx = (r[0]+r[2])/2, my = (r[1]+r[3])/2;
+    const probe = side => { for (const d of [30, 150, 350]){ const m = h ? mat(mx, side ? r[3]+d : r[1]-d) : mat(side ? r[2]+d : r[0]-d, my); if (m) return m; } };
+    let a = probe(0), b = probe(1);
+    a ||= b || mat(r[0]-60, r[1]-60) || mat(r[2]+60, r[3]+60) || 'tile800'; b ||= a;
+    const box = (x0,y0,x1,y1,m) => `<rect x="${x0-8}" y="${y0-8}" width="${x1-x0+16}" height="${y1-y0+16}" fill="url(#m-${m})" pointer-events="none"/>`;
+    return h ? box(r[0],r[1],r[2],my,a) + box(r[0],my,r[2],r[3],b) : box(r[0],r[1],mx,r[3],a) + box(mx,r[1],r[2],r[3],b);
+  }).join('');
+}
 function renderRooms(){
-  let s = '';
+  let s = floorPatches();
   ROOMS.forEach(r => s += `<polygon class="room" data-room="${r.id}" points="${r.poly.map(p=>p.join(',')).join(' ')}" fill="url(#m-${state.rooms[r.id].mat})"/>`);
   const sill = ([a,b,c,d]) => `<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" fill="#e2dacb" stroke="#b9b0a0" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
   DOORS.forEach(d => s += sill(d.rect)); SLIDES.forEach(d => s += sill(d.rect));
@@ -659,7 +678,7 @@ function renderWalls(){
     const [x0,y0,x1,y1,k] = w, id = 'w'+i, dem = state.demolished.includes(id);
     let fill = k==='b' ? (ui.layers.bearing ? '#b8412c' : '#26241f') : k==='low' ? '#e9e3d8' : k==='e' ? '#8f897d' : '#a7a195';
     let ex = k==='low' ? 'stroke="#8f897d" stroke-width="1" vector-effect="non-scaling-stroke"' : '';
-    if (dem){ fill = 'rgba(198,91,58,.12)'; ex = 'stroke="#c65b3a" stroke-width="1.2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"'; }
+    if (dem){ fill = 'transparent'; ex = ''; }
     return `<rect class="wall" data-wall="${id}" x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${fill}" ${ex}/>`;
   }).join('');
 }
@@ -768,9 +787,80 @@ function renderSel(){
   $('#gSel').innerHTML = s;
 }
 
+let ORIG_WALLS;
+function syncWalls(){ ORIG_WALLS ||= WALLS.slice(0, BASE_WALLS); WALLS.length = 0; WALLS.push(...ORIG_WALLS.map((w,i) => state.edits[i] || w), ...state.added); }
+let ORIG_ROOMS, roomSig = '';
+// Recalculate closed rooms from the walls. Open-plan zones (touching outlines) stay separate.
+let ORIG_OPEN;
+function syncOpenings(){
+  ORIG_OPEN ||= JSON.stringify({wins:WINS, doors:DOORS, slides:SLIDES, gaps:[]});
+  const o = state.openings ? JSON.parse(JSON.stringify(state.openings)) : JSON.parse(ORIG_OPEN);
+  [[WINS,o.wins],[DOORS,o.doors],[SLIDES,o.slides]].forEach(([A,v]) => { A.length = 0; A.push(...v); });
+}
+function syncRooms(){
+  ORIG_ROOMS ||= ROOMS.slice();
+  const sig = JSON.stringify([state.added, state.edits, state.demolished, state.openings]);
+  let list = ORIG_ROOMS;
+  if (sig !== roomSig && (state.openings || state.added.length || state.demolished.length || Object.keys(state.edits).length)){
+    const walls = WALLS.filter((w,i) => !state.demolished.includes('w'+i));
+    const solid = walls.concat(WINS, DOORS.map(d => d.rect), SLIDES.map(d => d.rect), state.openings?.gaps || []);
+    const rects = solid.concat(ORIG_WALLS);
+    const axis = k => [...new Set(rects.flatMap(r => [r[k], r[k+2]]).concat(ORIG_ROOMS.flatMap(r => r.poly.map(p => p[k]))))].sort((a,b) => a-b);
+    const xs = axis(0), ys = axis(1), nx = xs.length-1, ny = ys.length-1;
+    const inR = (r,x,y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
+    const inP = (P,x,y) => P.reduce((c,a,i) => { const b = P[(i+1)%P.length]; return (a[1] > y) !== (b[1] > y) && x < a[0] + (y-a[1])*(b[0]-a[0])/(b[1]-a[1]) ? !c : c; }, false);
+    const own = [], free = [], seen = [], comps = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++){
+      const x = (xs[i]+xs[i+1])/2, y = (ys[j]+ys[j+1])/2, n = j*nx+i;
+      own[n] = ORIG_ROOMS.findIndex(r => inP(r.poly,x,y));
+      free[n] = (own[n] >= 0 || ORIG_WALLS.some(r => inR(r,x,y))) && !solid.some(r => inR(r,x,y));
+    }
+    const near = n => { const i = n%nx, j = (n-i)/nx; return [i>0 ? n-1 : -1, i<nx-1 ? n+1 : -1, j>0 ? n-nx : -1, j<ny-1 ? n+nx : -1]; };
+    const area = n => (xs[n%nx+1]-xs[n%nx]) * (ys[Math.floor(n/nx)+1]-ys[Math.floor(n/nx)]);
+    for (let n = 0; n < nx*ny; n++){
+      if (!free[n] || seen[n]) continue;
+      const cells = [n], share = {}; seen[n] = true;
+      for (let k = 0; k < cells.length; k++){
+        const c = cells[k]; if (own[c] >= 0) share[own[c]] = (share[own[c]] || 0) + area(c);
+        near(c).forEach(m => { if (m >= 0 && free[m] && !seen[m] && !(own[c] >= 0 && own[m] >= 0 && own[c] !== own[m])){ seen[m] = true; cells.push(m); } });
+      }
+      const best = Object.keys(share).sort((a,b) => share[b]-share[a])[0], total = cells.reduce((t,c) => t+area(c), 0);
+      if (best !== undefined && total > 300000) comps.push({cells, total, room:+best});
+    }
+    const count = {};
+    list = comps.sort((a,b) => a.room-b.room || b.total-a.total).map(c => {
+      const base = ORIG_ROOMS[c.room], k = count[base.id] = (count[base.id] || 0) + 1;
+      // outline: cell edges that are not shared, chained into loops
+      const set = new Set(c.cells), next = new Map(), loops = [];
+      c.cells.forEach(n => { const i = n%nx, j = (n-i)/nx, [l,r,u,d] = near(n);
+        const add = (a,b) => next.set(a+'', (next.get(a+'') || []).concat([b]));
+        if (!set.has(u)) add([xs[i],ys[j]], [xs[i+1],ys[j]]);
+        if (!set.has(r)) add([xs[i+1],ys[j]], [xs[i+1],ys[j+1]]);
+        if (!set.has(d)) add([xs[i+1],ys[j+1]], [xs[i],ys[j+1]]);
+        if (!set.has(l)) add([xs[i],ys[j+1]], [xs[i],ys[j]]);
+      });
+      for (const [key, v] of next) while (v.length){
+        const loop = [key.split(',').map(Number)]; let p = v.pop();
+        while (p+'' !== key){ loop.push(p); p = next.get(p+'').pop(); }
+        loops.push(loop);
+      }
+      const size = P => Math.abs(P.reduce((t,a,i) => { const b = P[(i+1)%P.length]; return t + a[0]*b[1] - b[0]*a[1]; }, 0));
+      loops.sort((a,b) => size(b)-size(a));
+      const poly = loops[0].slice(); loops.slice(1).forEach(h => poly.push(loops[0][0], ...h, h[0], loops[0][0]));
+      const big = c.cells.reduce((a,b) => area(b) > area(a) ? b : a);
+      return {...base, id: k > 1 ? base.id+'_'+k : base.id, name: k > 1 ? base.name+' ('+k+')' : base.name, poly,
+        at: base.at && c.cells.some(n => inR([xs[n%nx]-1, ys[Math.floor(n/nx)]-1, xs[n%nx+1]+1, ys[Math.floor(n/nx)+1]+1], ...base.at)) ? base.at : [(xs[big%nx]+xs[big%nx+1])/2, (ys[Math.floor(big/nx)]+ys[Math.floor(big/nx)+1])/2], from: base.id};
+    });
+  } else if (sig === roomSig) list = null;
+  roomSig = sig;
+  if (list){ ROOMS.length = 0; ROOMS.push(...list); }
+  ROOMS.forEach(r => state.rooms[r.id] ||= {name:r.name, mat:(state.rooms[r.from] || r).mat});
+}
 function renderAll(){
+  syncWalls(); syncOpenings(); syncRooms(); renderOpenings();
   renderGrid(); renderRooms(); renderFurn(); renderWalls(); renderLabels(); renderMeasure(); renderSel(); renderPanel(); updateHeader();
   window.View3D?.sync();
+  drawWallSel();
 }
 
 function updateHeader(){
@@ -799,7 +889,7 @@ function overviewPanel(){
   }).join('');
   const tot = ROOMS.filter(r => r.counted !== false).reduce((a,r) => a + area(r.poly), 0);
   const byMat = {};
-  ROOMS.filter(r => r.id !== 'sky').forEach(r => { const m = state.rooms[r.id].mat; byMat[m] = (byMat[m]||0) + area(r.poly); });
+  ROOMS.filter(r => (r.from || r.id) !== 'sky').forEach(r => { const m = state.rooms[r.id].mat; byMat[m] = (byMat[m]||0) + area(r.poly); });
   let cost = 0;
   const matRows = Object.entries(byMat).map(([m,a]) => { const c = a*MATS[m].price*1.05; cost += c;
     return `<tr><td><span class="sw" style="background:${MATS[m].sw}"></span>${nm(MATS[m].name)}</td><td class="r">${fmt(a,1)} m²</td><td class="r">¥${Math.round(c).toLocaleString()}</td></tr>`; }).join('');
@@ -993,16 +1083,24 @@ function addItem(it, x, y){
   toast(tr(`已添加「${name}」${w}×${d}`, `Added "${nm(name)}" ${w}×${d}`));
 }
 function toggleWall(id){
-  const w = WALLS[+id.slice(1)];
-  if (w[4]==='b') return toast(tr('承重墙（黑色）不可拆除', 'Load-bearing walls (black) cannot be removed'));
-  if (w[4]==='e') return toast(tr('外墙属于建筑外围护结构，不建议拆除', 'Exterior walls are part of the building envelope and should not be removed'));
+  const i = +id.slice(1), w = WALLS[i];
+  if (i >= BASE_WALLS) return mutate(() => state.added.splice(i - BASE_WALLS, 1));
   const on = state.demolished.includes(id);
   mutate(() => state.demolished = on ? state.demolished.filter(x => x!==id) : [...state.demolished, id]);
-  toast(on ? tr('已恢复墙体', 'Wall restored') : tr(`已标记拆除 ${Math.max(w[2]-w[0], w[3]-w[1])} mm 墙体`, `Marked ${Math.max(w[2]-w[0], w[3]-w[1])} mm of wall for removal`));
+  if (!on && (w[4]==='b' || w[4]==='e')) toast(tr('承重墙或外墙：施工前请咨询工程师', 'Column or exterior wall: ask an engineer before any real work'));
 }
-
+function addWallPoint(q){
+  if (!ui.wA){ ui.wA = q; return toast(tr('点击墙的终点', 'Now click where the wall ends')); }
+  const a = ui.wA, T = 60, r = v => Math.round(v/10)*10; ui.wA = null;
+  const h = Math.abs(q.x-a.x) >= Math.abs(q.y-a.y);
+  if (Math.max(Math.abs(q.x-a.x), Math.abs(q.y-a.y)) < 50) return;
+  const w = h ? [r(Math.min(a.x,q.x)), r(a.y)-T, r(Math.max(a.x,q.x)), r(a.y)+T, 'n'] : [r(a.x)-T, r(Math.min(a.y,q.y)), r(a.x)+T, r(Math.max(a.y,q.y)), 'n'];
+  mutate(() => state.added.push(w));
+  setTool('editwall'); ui.wsel = WALLS.length - 1; drawWallSel();
+  toast(tr('已添加墙体', `Added ${h ? w[2]-w[0] : w[3]-w[1]} mm wall`));
+}
 function setTool(t){
-  ui.tool = t; ui.mA = null; ui.mCur = null;
+  ui.tool = t; ui.osel = null; ui.wsel = null; requestAnimationFrame(drawWallSel); ui.wA = null; ui.mA = null; ui.mCur = null;
   svg.setAttribute('class', 'tool-' + t);
   document.querySelectorAll('#tools .btn').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   syncModeHint();
@@ -1111,6 +1209,7 @@ svg.addEventListener('pointerdown', e => {
   }
   if (pinch) return;
   const p = toMM(e), t = e.target;
+  if (ui.tool === 'wall') return addWallPoint(snapPoint(p, e.shiftKey));
   if (ui.tool === 'measure'){
     const q = snapPoint(p, e.shiftKey);
     if (!ui.mA){ ui.mA = q; ui.mCur = q; drag = {kind:'measure', sx:e.clientX, sy:e.clientY, moved:false}; svg.setPointerCapture(e.pointerId); }
@@ -1193,6 +1292,137 @@ svg.addEventListener('wheel', e => {
   const r = svg.getBoundingClientRect();
   zoomAt(view.s*Math.exp(-e.deltaY*(e.ctrlKey ? .01 : .0015)), e.clientX-r.left, e.clientY-r.top);
 }, {passive:false});
+function drawWallSel(){
+  let g = document.getElementById('gWallSel');
+  if (!g){ g = document.createElementNS('http://www.w3.org/2000/svg','g'); g.id = 'gWallSel'; }
+  $('#gWalls').parentNode.appendChild(g);
+  const w = ui.tool === 'editwall' && ui.wsel != null && !state.demolished.includes('w'+ui.wsel) && WALLS[ui.wsel];
+  const op = ui.tool === 'editwall' && ui.osel && ({wins:WINS, doors:DOORS, slides:SLIDES})[ui.osel[0]][ui.osel[1]];
+  bar.style.display = (w || op) && !document.body.classList.contains('m3d') ? 'flex' : 'none';
+  bar.querySelector('#selFlip').style.display = op && ui.osel[0] === 'doors' ? '' : 'none';
+  if (op){ const [a,b,c,d] = op.rect || op, k = 1 / svg.getScreenCTM().a;
+    g.innerHTML = `<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" fill="rgba(46,125,220,.35)" stroke="#2e7ddc" stroke-width="${3*k}"/>`; return; }
+  if (!w){ g.innerHTML = ''; return; }
+  const [x0,y0,x1,y1] = w, h = x1-x0 >= y1-y0, k = 1 / svg.getScreenCTM().a, cx = (x0+x1)/2, cy = (y0+y1)/2;
+  const dot = (end,x,y) => `<circle data-end="${end}" cx="${x}" cy="${y}" r="${9*k}" fill="#fff" stroke="#c65b3a" stroke-width="${3*k}" style="cursor:${h?'ew':'ns'}-resize"/>`;
+  g.innerHTML = `<rect data-wmove="1" x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="rgba(198,91,58,.35)" stroke="#c65b3a" stroke-width="${2*k}" style="cursor:move"/>`
+    + dot(0, h?x0:cx, h?cy:y0) + dot(1, h?x1:cx, h?cy:y1)
+    + `<text x="${cx}" y="${y0-14*k}" text-anchor="middle" font-size="${13*k}" fill="#c65b3a" font-weight="700">${Math.max(x1-x0,y1-y0)} mm</text>`;
+}
+// ---- doors and windows ----
+const openings = () => state.openings ||= JSON.parse(ORIG_OPEN);
+const boxOf = d => { const x = [d.h[0], d.h[0] + (d.c[0]+d.o[0])*d.len], y = [d.h[1], d.h[1] + (d.c[1]+d.o[1])*d.len]; return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+function openingAt(p){
+  const t = 6 / svg.getScreenCTM().a, hit = r => p.x >= r[0]-t && p.x <= r[2]+t && p.y >= r[1]-t && p.y <= r[3]+t;
+  const all = [...DOORS.map((d,i) => ['doors',i,d.rect]), ...WINS.map((r,i) => ['wins',i,r]), ...SLIDES.map((d,i) => ['slides',i,d.rect])];
+  return all.find(a => hit(a[2])) || DOORS.map((d,i) => ['doors',i,boxOf(d)]).find(a => hit(a[2]));
+}
+function removeSelected(){
+  if (ui.osel){ const [k,i] = ui.osel; ui.osel = null;
+    return mutate(() => { const [gone] = openings()[k].splice(i,1);
+      if (k === 'wins') state.added.push([...gone, 'e']);   // fill the hole with wall
+      else openings().gaps.push(gone.rect); });             // open doorway, rooms stay listed
+  }
+  if (ui.wsel != null){ const i = ui.wsel; ui.wsel = null; toggleWall('w'+i); }
+}
+function flipDoor(){
+  if (ui.osel?.[0] !== 'doors') return;
+  mutate(() => { const d = openings().doors[ui.osel[1]], r = d.rect, h = r[2]-r[0] >= r[3]-r[1], a = h ? 0 : 1;
+    const atStart = d.c[a] > 0, side = d.o[1-a];
+    const s = side > 0 ? atStart : !atStart, o = -side;   // cycles through all four swings
+    d.c = h ? [s?1:-1, 0] : [0, s?1:-1]; d.o = h ? [0, o] : [o, 0];
+    d.h = h ? [s ? r[0] : r[2], (r[1]+r[3])/2] : [(r[0]+r[2])/2, s ? r[1] : r[3]]; d.len = r[a+2]-r[a]; });
+}
+function addOpening(kind, p){
+  const i = wallAt(p), w = i >= 0 && WALLS[i];
+  if (!w || w[4] === 'b') return toast(tr('请点击墙体（柱子除外）', 'Click on a wall (not a column)'));
+  const h = w[2]-w[0] >= w[3]-w[1], a = h ? 0 : 1, L = w[a+2]-w[a];
+  if (L < 500) return toast(tr('墙体太短', 'That wall piece is too short'));
+  const W = Math.min(kind === 'doors' ? 900 : 1200, L), from = Math.round(Math.max(w[a], Math.min((h ? p.x : p.y) - W/2, w[a+2]-W))/10)*10;
+  const r = w.slice(0,4); r[a] = from; r[a+2] = Math.min(from+W, w[a+2]);
+  const parts = [[w[a], r[a]], [r[a+2], w[a+2]]].filter(q => q[1]-q[0] > 0).map(q => { const n = w.slice(); n[a] = q[0]; n[a+2] = q[1]; return n; });
+  mutate(() => {
+    const o = openings();
+    if (kind === 'wins') o.wins.push(r);
+    else { const up = (h ? p.y : p.x) < (w[1-a] + w[3-a])/2 ? -1 : 1;
+      o.doors.push({name:'Door', rect:r, h: h ? [r[0], (r[1]+r[3])/2] : [(r[0]+r[2])/2, r[1]], c: h ? [1,0] : [0,1], o: h ? [0,up] : [up,0], len:r[a+2]-r[a]}); }
+    const first = parts.shift();
+    if (i >= BASE_WALLS){ state.added.splice(i-BASE_WALLS, 1, ...(first ? [first] : [])); }
+    else if (first) state.edits[i] = first;
+    else state.demolished.push('w'+i);
+    state.added.push(...parts);
+  });
+  setTool('editwall'); ui.osel = [kind, kind === 'wins' ? WINS.length-1 : DOORS.length-1]; drawWallSel();
+}
+const bar = document.createElement('div');
+bar.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);display:none;gap:8px;z-index:50';
+bar.innerHTML = '<button class="btn on" id="selDel">🗑 Delete</button><button class="btn on" id="selFlip">⇄ Flip door</button>';
+document.body.appendChild(bar);
+bar.querySelector('#selDel').onclick = removeSelected;
+bar.querySelector('#selFlip').onclick = flipDoor;
+svg.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  if (ui.tool === 'adddoor' || ui.tool === 'addwindow'){ e.stopImmediatePropagation(); return addOpening(ui.tool === 'adddoor' ? 'doors' : 'wins', toMM(e)); }
+  if (ui.tool !== 'editwall' || e.target.dataset.end !== undefined) return;
+  const hit = openingAt(toMM(e));
+  ui.osel = hit ? [hit[0], hit[1]] : null;
+  if (hit){ e.stopImmediatePropagation(); ui.wsel = null; select(null); drawWallSel(); }
+}, true);
+svg.addEventListener('pointerdown', e => {
+  if (ui.tool !== 'demolish' || e.button !== 0) return;
+  const p = toMM(e), t = 8 / svg.getScreenCTM().a;
+  const i = state.measures.findIndex(({a,b}) => { const dx = b.x-a.x, dy = b.y-a.y, k = Math.max(0, Math.min(1, ((p.x-a.x)*dx + (p.y-a.y)*dy) / (dx*dx+dy*dy || 1))); return Math.hypot(p.x-a.x-k*dx, p.y-a.y-k*dy) < t; });
+  if (i >= 0){ e.stopImmediatePropagation(); mutate(() => state.measures.splice(i,1)); }
+}, true);
+let wdrag = null;
+function wallAt(p){  // nearest wall within 8 screen px, even under labels or openings
+  let best = -1, bd = 8 / svg.getScreenCTM().a, ba = Infinity;
+  WALLS.forEach(([x0,y0,x1,y1], i) => {
+    if (state.demolished.includes('w'+i)) return;
+    const d = Math.hypot(Math.max(x0-p.x, 0, p.x-x1), Math.max(y0-p.y, 0, p.y-y1)), a = (x1-x0)*(y1-y0);
+    if (d < bd || (d === bd && a < ba)){ best = i; bd = d; ba = a; }
+  });
+  return best;
+}
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) setTool('editwall'); });
+svg.addEventListener('pointerdown', e => {
+  if (ui.tool !== 'editwall' || e.button !== 0) return;
+  const end = e.target.dataset.end;
+  if (end === undefined && !e.target.dataset.wmove){
+    const i = wallAt(toMM(e));
+    if (i < 0){ ui.wsel = null; return drawWallSel(); }
+    ui.wsel = i;
+  }
+  e.stopImmediatePropagation(); e.preventDefault(); select(null);
+  wdrag = {end, p:toMM(e), w:WALLS[ui.wsel].slice(), before:snap(), moved:false};
+  svg.setPointerCapture(e.pointerId); drawWallSel();
+}, true);
+svg.addEventListener('pointermove', e => {
+  if (!wdrag) return;
+  e.stopImmediatePropagation();
+  const p = toMM(e), r = v => Math.round(v/10)*10, dx = r(p.x - wdrag.p.x), dy = r(p.y - wdrag.p.y);
+  if (!dx && !dy && !wdrag.moved) return;
+  const w = wdrag.w.slice(), h = w[2]-w[0] >= w[3]-w[1], a = h ? 0 : 1, d = h ? dx : dy;
+  if (wdrag.end === undefined){ w[0] += dx; w[2] += dx; w[1] += dy; w[3] += dy; }
+  else if (wdrag.end === '0') w[a] = Math.min(w[a] + d, w[a+2] - 100);
+  else w[a+2] = Math.max(w[a+2] + d, w[a] + 100);
+  const i = ui.wsel;
+  if (i < BASE_WALLS) state.edits[i] = w; else state.added[i - BASE_WALLS] = w;
+  wdrag.moved = true; renderAll();
+}, true);
+['pointerup','pointercancel'].forEach(t => svg.addEventListener(t, e => {
+  if (!wdrag) return;
+  e.stopImmediatePropagation();
+  if (wdrag.moved) commit(wdrag.before);
+  wdrag = null;
+}, true));
+svg.addEventListener('wheel', () => requestAnimationFrame(drawWallSel));
+addEventListener('keydown', e => {
+  if ((ui.wsel == null && !ui.osel) || ui.tool !== 'editwall' || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); e.stopImmediatePropagation(); removeSelected(); }
+  else if (e.key.toLowerCase() === 'f'){ e.stopImmediatePropagation(); flipDoor(); }
+  else if (e.key === 'Escape'){ ui.wsel = ui.osel = null; drawWallSel(); }
+}, true);
 svg.addEventListener('dblclick', e => { if (ui.tool==='select' && e.target.closest('[data-fid]')) rotateSel(90); });
 svg.addEventListener('contextmenu', e => { if (ui.tool==='measure'){ e.preventDefault(); ui.mA = null; renderMeasure(); } });
 
@@ -2206,7 +2436,7 @@ function buildArch(){
     if (bay){ fl.castShadow = true; archUp.add(fl); } else archFloor.add(fl);
     // 天花：法线朝下，只在室内仰视时可见
     const cg = new THREE.ShapeGeometry(shapeOf(r.poly, true)); cg.rotateX(Math.PI/2);
-    const ceil = new THREE.Mesh(cg, mat('#fbfaf7', {roughness:1})); ceil.position.y = H; ceil.visible = top >= H && r.id !== 'sky'; archUp.add(ceil);
+    const ceil = new THREE.Mesh(cg, mat('#fbfaf7', {roughness:1})); ceil.position.y = H; ceil.visible = top >= H && (r.from || r.id) !== 'sky'; archUp.add(ceil);
     if (r.at){
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .02, 32), new THREE.MeshStandardMaterial({color:'#fff', emissive:'#fff2d6', emissiveIntensity:.3}));
       lamp.position.set(wx(r.at[0]), H - .012, wz(r.at[1])); lamp.visible = top >= H; lampG.add(lamp);
@@ -2283,7 +2513,7 @@ function buildLabels(){
 // 只重建变化的部分
 function sync(force){
   if (!inited || (!active && !force)) return;
-  const a = JSON.stringify([state.rooms, state.demolished, opt.cut]), f = JSON.stringify(state.furniture), l = JSON.stringify([state.rooms, opt.cut]);
+  const a = JSON.stringify([state.rooms, state.demolished, state.added, state.edits, state.openings, opt.cut]), f = JSON.stringify(state.furniture), l = JSON.stringify([state.rooms, opt.cut]);
   if (force || a !== sigArch){ sigArch = a; buildArch(); }
   if (force || f !== sigFurn){ sigFurn = f; buildFurn(); }
   if (force || l !== sigLabels){ sigLabels = l; buildLabels(); }
